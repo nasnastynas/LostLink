@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Checkout source
@@ -27,7 +27,16 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install Android SDK
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+        shell: bash
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$manager" ]]; then
+            manager="$(command -v sdkmanager || find "$sdk/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)"
+          fi
+          test -x "$manager"
+          "$manager" --sdk_root="$sdk" 'platforms;android-36' 'build-tools;36.0.0'
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
       - name: Install and build web bundle
         run: |
           npm install --global pnpm@10.11.0
