@@ -87,7 +87,13 @@ export async function signIn(email: string, password: string, create: boolean) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: window.location.origin + window.location.pathname },
+      options: {
+        emailRedirectTo:
+          window.location.origin === "https://localhost" ||
+          window.location.origin === "http://localhost"
+            ? "https://lostlink-unimas.vercel.app/"
+            : window.location.origin + window.location.pathname,
+      },
     });
     if (error) {
       logFailure("auth.signUp", error);
