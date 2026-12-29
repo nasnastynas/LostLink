@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import Icon, { type IconName } from "./Icon";
 import {
   categories,
@@ -47,7 +53,7 @@ const nav: [Screen, string, IconName][] = [
   ["discover", "Browse", "search"],
   ["report", "Report", "plus"],
   ["reports", "My Reports", "file"],
-  ["account", "Profile", "user"],
+  ["account", "Logout", "user"],
 ];
 const start: Route = { screen: "login" };
 const titles: Partial<Record<Screen, string>> = {
@@ -63,7 +69,8 @@ const titles: Partial<Record<Screen, string>> = {
   account: "My Profile",
   "claim-review": "Review Ownership Claim",
 };
-const fieldValue = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
+const fieldValue = (data: FormData, name: string) =>
+  String(data.get(name) ?? "").trim();
 
 function Button({
   children,
@@ -92,20 +99,15 @@ function Button({
     </button>
   );
 }
-function Brand({ hero = false }: { hero?: boolean }) {
-  return (
-    <div className={`brand ${hero ? "brand-hero" : ""}`}>
-      <span><Icon name="search" /></span>
-      <div>
-        <strong>
-          Lost<span>Link</span>
-        </strong>
-        {hero && <small>UNIMAS Lost &amp; Found Community</small>}
-      </div>
-    </div>
-  );
-}
-function Field({ label, icon, children }: { label: string; icon?: IconName; children: ReactNode }) {
+function Field({
+  label,
+  icon,
+  children,
+}: {
+  label: string;
+  icon?: IconName;
+  children: ReactNode;
+}) {
   return (
     <label className="field">
       <span>
@@ -150,7 +152,15 @@ function Select({
     </Field>
   );
 }
-function Panel({ title, icon, children }: { title: string; icon: IconName; children: ReactNode }) {
+function Panel({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: IconName;
+  children: ReactNode;
+}) {
   return (
     <section className="panel stack">
       <h2>
@@ -177,46 +187,22 @@ function Photo({ item, large = false }: { item: Item; large?: boolean }) {
     </div>
   );
 }
-function Badge({ children, tone = "" }: { children: ReactNode; tone?: string }) {
+function Badge({
+  children,
+  tone = "",
+}: {
+  children: ReactNode;
+  tone?: string;
+}) {
   return <span className={`badge ${tone}`}>{children}</span>;
 }
-function ItemCard({
-  item,
-  onView,
-  badge,
-  submitted,
+function Notice({
+  children,
+  icon = "shield",
 }: {
-  item: Item;
-  onView: () => void;
-  badge?: string;
-  submitted?: string;
+  children: ReactNode;
+  icon?: IconName;
 }) {
-  return (
-    <article className="item-card">
-      <Photo item={item} />
-      <div className="item-meta">
-        <h3>{item.name}</h3>
-        <p>
-          <Icon name="pin" />
-          {item.location}
-        </p>
-        <p>
-          <Icon name="calendar" />
-          {submitted ? `Submitted ${formatDate(submitted)}` : formatDate(item.date)}
-        </p>
-        <button
-          className="text-button"
-          onClick={onView}
-          aria-label={`View details for ${item.name}`}
-        >
-          View Details <span aria-hidden="true">→</span>
-        </button>
-      </div>
-      <Badge tone={item.type === "Lost" && !badge ? "lost" : ""}>{badge ?? item.type}</Badge>
-    </article>
-  );
-}
-function Notice({ children, icon = "shield" }: { children: ReactNode; icon?: IconName }) {
   return (
     <div className="notice">
       <Icon name={icon} />
@@ -244,7 +230,9 @@ function useAction() {
       await action();
     } catch (failure) {
       setError(
-        failure instanceof Error ? failure.message : "Something went wrong. Please try again.",
+        failure instanceof Error
+          ? failure.message
+          : "Something went wrong. Please try again.",
       );
     } finally {
       pending.current = false;
@@ -259,127 +247,125 @@ function Login() {
   const [visible, setVisible] = useState(false);
   const action = useAction();
   return (
-    <div className="login">
-      <header className="login-hero">
-
-        <div className="hero-inner">
-          <Brand hero />
-          
+    <main className="access">
+      <form
+        key={String(create)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          setMessage(undefined);
+          void action.run(async () => {
+            setMessage(
+              await signIn(
+                fieldValue(data, "email"),
+                String(data.get("password")),
+                create,
+                fieldValue(data, "fullName"),
+              ),
+            );
+          });
+        }}
+      >
+        <h1>LostLink</h1>
+        <p>UNIMAS Lost &amp; Found Community</p>
+        {create && (
+          <input
+            name="fullName"
+            required
+            pattern=".*\S.*"
+            maxLength={80}
+            autoComplete="name"
+            placeholder="Full name"
+            aria-label="Full name"
+          />
+        )}
+        <input
+          type="email"
+          name="email"
+          autoComplete="email"
+          required
+          placeholder="UNIMAS email"
+          aria-label="UNIMAS email"
+        />
+        <div className="passbox">
+          <input
+            type={visible ? "text" : "password"}
+            name="password"
+            required
+            minLength={8}
+            placeholder={
+              create ? "Password (at least 8 characters)" : "Password"
+            }
+            aria-label="Password"
+            autoComplete={create ? "new-password" : "current-password"}
+          />
+          <button
+            type="button"
+            onClick={() => setVisible(!visible)}
+            aria-pressed={visible}
+            aria-label={visible ? "Hide password" : "Show password"}
+          >
+            <Icon name="eye" />
+          </button>
         </div>
-      </header>
-      <main className="login-sheet">
-        <form
-          key={String(create)}
-          className="login-form stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            setMessage(undefined);
-            void action.run(async () => {
-              setMessage(
-                await signIn(fieldValue(data, "email"), String(data.get("password")), create),
-              );
-            });
-          }}
-        >
-          <div>
-            <h1>{create ? "Create your account" : "Welcome back"}</h1>
-            <p className="muted">
-              {create
-                ? "Join LostLink with your university account"
-                : "Sign in with your university account"}
-            </p>
-          </div>
-          <Field label="Email address" icon="user">
-            <input
-              name="email"
-              type="email"
-              placeholder="student@siswa.unimas.my"
-              autoComplete="email"
-              required
-            />
-          </Field>
-          <div className="password">
-            <Field label="Password" icon="lock">
-              <input
-                name="password"
-                type={visible ? "text" : "password"}
-                placeholder={create ? "At least 8 characters" : "Enter your password"}
-                autoComplete={create ? "new-password" : "current-password"}
-                required
-                minLength={8}
-              />
-            </Field>
-            <button
-              type="button"
-              className="eye"
-              onClick={() => setVisible(!visible)}
-              aria-label={visible ? "Hide password" : "Show password"}
-              aria-pressed={visible}
-            >
-              <Icon name="eye" />
-            </button>
-          </div>
-          <ErrorMessage error={action.error} />
-          <Button type="submit" busy={action.busy}>
-            {action.busy ? "Please wait…" : create ? "Create Account" : "Login to LostLink"}
-          </Button>
-          <p className="switch">
-            {create ? "Already on LostLink?" : "New to LostLink?"}{" "}
-            <button
-              type="button"
-              className="text-button"
-              disabled={action.busy}
-              onClick={() => {
-                setCreate(!create);
-                setVisible(false);
-                action.clearError();
-                setMessage(undefined);
-              }}
-            >
-              {create ? "Sign In" : "Create Account"}
-            </button>
-          </p>
-          {message && (
-            <p className="demo-note" role="status">
-              {message}
-            </p>
-          )}
-        </form>
-      </main>
-    </div>
+        <ErrorMessage error={action.error} />
+        <button className="solid" type="submit" disabled={action.busy}>
+          {action.busy ? "Please wait…" : create ? "Create Account" : "Login"}
+        </button>
+        <div className="switch">
+          <button
+            type="button"
+            disabled={action.busy}
+            onClick={() => {
+              setCreate(!create);
+              setVisible(false);
+              action.clearError();
+              setMessage(undefined);
+            }}
+          >
+            {create
+              ? "Already have an account? Login"
+              : "Don't have an account? Register"}
+          </button>
+        </div>
+        <small>Your session is saved on this device.</small>
+        {message && <p role="status">{message}</p>}
+      </form>
+    </main>
   );
 }
-function SearchBox({
-  value,
-  setValue,
-  onSearch,
-  placeholder = "Search for lost or found items…",
+
+function Feed({
+  rows,
+  account,
+  view,
 }: {
-  value: string;
-  setValue: (value: string) => void;
-  onSearch: () => void;
-  placeholder?: string;
+  rows: Item[];
+  account: Account;
+  view: (id: string) => void;
 }) {
   return (
-    <form
-      className="search-box"
-      role="search"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSearch();
-      }}
-    >
-      <Icon name="search" />
-      <input
-        type="search"
-        aria-label="Search items"
-        placeholder={placeholder}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-      />
-      <button type="submit">Search</button>
-    </form>
+    <div className="feed">
+      {rows.map((item) => (
+        <button className="listing" key={item.id} onClick={() => view(item.id)}>
+          {item.photo && <img src={item.photo} alt="" loading="lazy" />}
+          <span className="info">
+            <span className="pair">
+              <b className={item.type}>{item.type}</b>
+              <time>{item.date}</time>
+            </span>
+            <strong>{item.name}</strong>
+            <span>Category: {item.category}</span>
+            <span>Location: {item.location}</span>
+            <small>
+              Reported by:{" "}
+              {item.owner === account.id ? account.name : "UNIMAS member"}
+              {item.status !== "Active" && " · " + item.status}
+            </small>
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
 function ListFeedback({
@@ -421,191 +407,133 @@ function Home({
   go: (route: Route) => void;
   view: (id: string) => void;
 }) {
-  const [query, setQuery] = useState("");
-  const recent =
-    reports.status === "ready"
-      ? reports.rows.filter((item) => item.type === "Found").slice(0, 3)
-      : undefined;
   return (
     <>
-      <div className="intro">
-        <h1>Hello, {account.name}!</h1>
-        <p className="muted">Welcome to your LostLink dashboard.</p>
+      <section className="welcome">
+        <h2>Lost something? Found something?</h2>
+        <p>Help the UNIMAS community reunite lost items with their owners.</p>
+        <button className="solid" onClick={() => go({ screen: "report" })}>
+          ＋ Submit a Report
+        </button>
+      </section>
+      <div className="pair recent">
+        <h2>Recent Reports</h2>
+        <button onClick={() => go({ screen: "discover" })}>See all</button>
       </div>
-      <section className="blue-hero">
-        <div>
-          <h2>Lost something?</h2>
-          <p>Report your missing item and let the community help you.</p>
-        </div>
-        <Button icon="plus" onClick={() => go({ screen: "report" })}>Report an Item</Button>
-      </section>
-      <section className="overview">
-        <h2>Quick Overview</h2>
-        <div className="two">
-          <button className="stat" onClick={() => go({ screen: "discover", tab: 1 })}>
-            <Icon name="search" />
-            <strong>{reports.status === "ready" ? reports.rows.length : "—"}</strong>
-            All Reports
-          </button>
-          <button className="stat" onClick={() => go({ screen: "reports" })}>
-            <Icon name="file" />
-            <strong>{reports.status === "ready" ? reports.rows.filter(row => row.owner === account.id).length : "—"}</strong>
-            My Reports
-          </button>
-        </div>
-      </section>
-      <section className="explore">
-        <h2>Explore LostLink</h2>
-        <div className="explore-actions">
-          <Button secondary icon="search" onClick={() => go({ screen: "discover" })}>Browse Items</Button>
-          <Button secondary icon="file" onClick={() => go({ screen: "reports" })}>My Reports</Button>
-          <Button secondary icon="user" onClick={() => go({ screen: "account" })}>My Profile</Button>
-        </div>
-      </section>
-      <section className="stack">
-        <SearchBox value={query} setValue={setQuery}
-          onSearch={() => go({ screen: "discover", query, tab: 1 })}
-          placeholder="What are you looking for?" />
-      </section>
-      <section className="stack">
-        <div className="between">
-          <h2>Recent Found Items</h2>
-          <button className="text-button" onClick={() => go({ screen: "discover" })}>
-            See All
-          </button>
-        </div>
-        {recent ? (
-          recent.length ? (
-            <div className="item-grid">
-              {recent.map((item) => (
-                <ItemCard key={item.id} item={item} onView={() => view(item.id)} />
-              ))}
-            </div>
-          ) : (
-            <p className="muted">No found items have been reported yet.</p>
-          )
+      {reports.status === "ready" ? (
+        reports.rows.length ? (
+          <Feed
+            rows={[...reports.rows]
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+              .slice(0, 5)}
+            account={account}
+            view={view}
+          />
         ) : (
-          <ListFeedback state={reports} retry={retry} label="reports" />
-        )}
-      </section>
+          <p>No reports yet.</p>
+        )
+      ) : (
+        <ListFeedback state={reports} retry={retry} label="reports" />
+      )}
     </>
   );
 }
-const initialFilters = { query: "", location: "", date: "", status: "Found" };
+
+const initialFilters = {
+  query: "",
+  category: "",
+  location: "",
+  date: "",
+  status: "",
+};
 function Discover({
-  showAll,
   items,
+  account,
   initialQuery = "",
   view,
 }: {
   items: Item[];
+  account: Account;
   initialQuery?: string;
-  showAll: boolean;
   view: (id: string) => void;
 }) {
-  const [draft, setDraft] = useState(() => ({ ...initialFilters, status: showAll ? "" : initialFilters.status, query: initialQuery }));
-  const [applied, setApplied] = useState(draft);
-  const [category, setCategory] = useState("");
-  const patch = (change: Partial<typeof draft>) => setDraft((prev) => ({ ...prev, ...change }));
+  const [filters, set] = useState({ ...initialFilters, query: initialQuery });
+  const [open, toggle] = useState(false);
+  const { query, category, location, date, status } = filters;
   const shown = items.filter(
-    (item) =>
-      (!applied.status || applied.status === item.type) &&
-      (!category || category === item.category) &&
-      (!applied.location || applied.location === item.location) &&
-      (!applied.date || applied.date === item.date) &&
-      `${item.name} ${item.description} ${item.location}`
+    (i) =>
+      (!status || status === i.type) &&
+      (!category || category === i.category) &&
+      (!location || location === i.location) &&
+      (!date || date === i.date) &&
+      [i.name, i.description, i.category, i.location, i.colour]
+        .join(" ")
         .toLowerCase()
-        .includes(applied.query.trim().toLowerCase()),
+        .includes(query.trim().toLowerCase()),
   );
   return (
     <>
-      <SearchBox
-        value={draft.query}
-        setValue={(query) => patch({ query })}
-        onSearch={() => setApplied(draft)}
-      />
-      <div className="chips" aria-label="Category filters">
-        {["", ...categories].map((entry) => (
-          <button
-            type="button"
-            key={entry}
-            aria-pressed={entry === category}
-            onClick={() => setCategory(entry)}
-          >
-            {entry || "All"}
-          </button>
-        ))}
+      <div className="passbox">
+        <input
+          aria-label="Search items"
+          type="search"
+          placeholder="Search reports"
+          value={query}
+          onChange={(e) => set({ ...filters, query: e.target.value })}
+        />
+        <button
+          aria-label="Filters"
+          aria-expanded={open}
+          onClick={() => toggle(!open)}
+        >
+          <Icon name="filter" />
+        </button>
       </div>
-      <form
-        className="panel stack"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setApplied(draft);
-        }}
-      >
-        <div className="between">
-          <h2>
-            <Icon name="filter" />
-            Refine Results
-          </h2>
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => {
-              setDraft(initialFilters);
-              setApplied(initialFilters);
-              setCategory("");
-            }}
-          >
-            Clear All
-          </button>
-        </div>
-        <div className="filters">
+      {open && (
+        <div className="stack mt-4">
+          <Select
+            label="Category"
+            empty="All categories"
+            options={categories}
+            value={category}
+            onChange={(category) => set({ ...filters, category })}
+          />
           <Select
             label="Location"
-            icon="pin"
             empty="All locations"
             options={locations}
-            value={draft.location}
-            onChange={(location) => patch({ location })}
+            value={location}
+            onChange={(location) => set({ ...filters, location })}
           />
-          <Field label="Date" icon="calendar">
+          <Field label="Date">
             <input
               type="date"
-              value={draft.date}
-              onChange={(event) => patch({ date: event.target.value })}
+              value={date}
+              onChange={(e) => set({ ...filters, date: e.target.value })}
             />
           </Field>
           <Select
-            label="Status"
-            icon="tag"
-            empty="All statuses"
-            options={["Found", "Lost"]}
-            value={draft.status}
-            onChange={(status) => patch({ status })}
+            label="Report Type"
+            empty="All types"
+            options={["Lost", "Found"]}
+            value={status}
+            onChange={(status) => set({ ...filters, status })}
           />
-          <Button type="submit">Apply</Button>
-        </div>
-      </form>
-      <div className="between">
-        <h2 role="status">
-          {shown.length} {shown.length === 1 ? "item" : "items"} found
-        </h2>
-        <small className="muted">Newest first</small>
-      </div>
-      {shown.length ? (
-        <div className="item-grid">
-          {shown.map((item) => (
-            <ItemCard key={item.id} item={item} onView={() => view(item.id)} />
-          ))}
-        </div>
-      ) : (
-        <div className="empty">
-          <Icon name="search" />
-          <h2>No matching items</h2>
-          <p>Try a different search or clear the filters.</p>
+          <button onClick={() => set(initialFilters)}>Clear All</button>
+          <button className="solid" onClick={() => toggle(false)}>
+            Apply
+          </button>
         </div>
       )}
+      <div className="pair count">
+        <p role="status">
+          {shown.length} report{shown.length !== 1 ? "s" : ""} found
+        </p>
+        {(category || location || date || status) && (
+          <button onClick={() => set(initialFilters)}>Clear filters</button>
+        )}
+      </div>
+      <Feed rows={shown} account={account} view={view} />
     </>
   );
 }
@@ -625,7 +553,11 @@ function Detail({
       <div className="detail-photo">
         <Photo item={item} large />
         <Badge tone={item.type === "Lost" ? "lost" : "teal"}>
-          {item.status === "Resolved" ? "Resolved" : item.type === "Found" ? "Available" : "Lost"}
+          {item.status === "Resolved"
+            ? "Resolved"
+            : item.type === "Found"
+              ? "Available"
+              : "Lost"}
         </Badge>
       </div>
       <div className="stack">
@@ -639,7 +571,9 @@ function Detail({
         <div className="two">
           <div className="fact">
             <Icon name="pin" />
-            <small>{item.type === "Lost" ? "Last known location" : "Found at"}</small>
+            <small>
+              {item.type === "Lost" ? "Last known location" : "Found at"}
+            </small>
             <strong>{item.location}</strong>
           </div>
           <div className="fact">
@@ -656,27 +590,40 @@ function Detail({
         {canClaim && (
           <>
             <Notice>
-              Private contents are hidden. You’ll verify ownership during the claim process.
+              Private contents are hidden. You’ll verify ownership during the
+              claim process.
             </Notice>
-            <Button icon="shield" onClick={() => go({ screen: "claim", id: item.id })}>
+            <Button
+              icon="shield"
+              onClick={() => go({ screen: "claim", id: item.id })}
+            >
               Claim This Item
             </Button>
           </>
         )}
         {claimed && (
           <Notice icon="clock">
-            You’ve already submitted a claim for this item. Check My Reports for its status.
+            You’ve already submitted a claim for this item. Check My Reports for
+            its status.
           </Notice>
         )}
       </div>
     </>
   );
 }
-function Upload({ file, onChange }: { file?: File; onChange: (file?: File) => void }) {
+function Upload({
+  file,
+  onChange,
+  simple,
+}: {
+  simple?: boolean;
+  file?: File;
+  onChange: (file?: File) => void;
+}) {
   const [error, setError] = useState("");
   return (
     <div className="stack upload-area">
-      <label className="upload">
+      <label className={simple ? "gallery" : "upload"}>
         <input
           type="file"
           accept="image/jpeg,image/png"
@@ -684,7 +631,10 @@ function Upload({ file, onChange }: { file?: File; onChange: (file?: File) => vo
           onChange={(event) => {
             const next = event.target.files?.[0];
             if (!next) return;
-            if (!["image/jpeg", "image/png"].includes(next.type) || next.size > 5_000_000) {
+            if (
+              !["image/jpeg", "image/png"].includes(next.type) ||
+              next.size > 5_000_000
+            ) {
               setError("Choose a JPG or PNG image no larger than 5 MB.");
               event.target.value = "";
               return;
@@ -694,10 +644,17 @@ function Upload({ file, onChange }: { file?: File; onChange: (file?: File) => vo
             event.target.value = "";
           }}
         />
-        <Icon name="upload" />
-        <strong>{file?.name ?? "Upload a photo"}</strong>
-        <small>JPG or PNG · Optional · Up to 5 MB</small>
+        {simple ? (
+          "Choose Image from Gallery"
+        ) : (
+          <>
+            <Icon name="upload" />
+            <strong>{file?.name ?? "Upload a photo"}</strong>
+            <small>JPG or PNG · Optional · Up to 5 MB</small>
+          </>
+        )}
       </label>
+      {simple && <small>{file?.name || "No image selected."}</small>}
       {file && (
         <button
           className="text-button self-start"
@@ -725,7 +682,11 @@ function ReportForm({
 }) {
   const [photo, setPhoto] = useState<File>();
   const action = useAction();
-  const type = lost ? "Lost" : "Found";
+  const [type, choose] = useState<Item["type"]>(lost ? "Lost" : "Found");
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Kuching",
+  }).format(new Date());
+  const [date, setDate] = useState(today);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -744,68 +705,64 @@ function ReportForm({
     });
   };
   return (
-    <form className="stack" onSubmit={submit}>
-      <Notice icon={lost ? "search" : "plus"}>
-        <strong>
-          {lost ? "Let the campus help you search" : "Help reunite an item with its owner"}
-        </strong>
-        <p>Add clear details without sharing sensitive information.</p>
-      </Notice>
-      <Panel title="Item Information" icon="tag">
-        <Field label="Item Name">
-          <input name="name" placeholder="e.g. Black Wallet" required maxLength={80} />
-        </Field>
-        <div className="two">
-          <Select label="Category" name="category" empty="Select a category" options={categories} />
-          <Field label="Colour (optional)">
-            <input name="colour" placeholder="e.g. Black" maxLength={40} />
-          </Field>
+    <form className="submission" onSubmit={submit}>
+      <fieldset>
+        <legend>Report Type</legend>
+        <div>
+          {(["Lost", "Found"] as const).map((t) => (
+            <button
+              type="button"
+              key={t}
+              aria-pressed={type === t}
+              className={t}
+              onClick={() => choose(t)}
+            >
+              {t}
+            </button>
+          ))}
         </div>
-      </Panel>
-      <Panel title="Item Description" icon="file">
-        <Field label="Description">
-          <textarea
-            name="description"
-            rows={3}
-            placeholder="Brand, size, condition, or visible marks…"
+      </fieldset>
+      <Field label="Item Name">
+        <input name="name" required maxLength={80} />
+      </Field>
+      <Select label="Category" name="category" empty="" options={categories} />
+      <Select label="Location" name="location" empty="" options={locations} />
+      <Field label="Date (YYYY-MM-DD)">
+        <div className="date-box">
+          <input
+            type="date"
+            name="date"
             required
-            maxLength={1000}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            max={today}
           />
-        </Field>
-      </Panel>
-      <Panel title="Date and Location" icon="pin">
-        <div className="two">
-          <Field label={`Date ${type}`} icon="calendar">
-            <input
-              name="date"
-              type="date"
-              required
-              max={new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kuching" }).format(
-                new Date(),
-              )}
-            />
-          </Field>
-          <Select
-            label={lost ? "Last Known Location" : "Location Found"}
-            icon="pin"
-            name="location"
-            empty="Select a location"
-            options={locations}
-          />
+          <output aria-hidden="true">{date || "YYYY-MM-DD"}</output>
         </div>
-      </Panel>
-      <Panel title="Photo Upload" icon="camera">
-        <Upload file={photo} onChange={setPhoto} />
-      </Panel>
-      <ErrorMessage error={action.error} />
-      <div className="form-actions">
-        <Button type="submit" busy={action.busy} icon="check">
-          {action.busy ? "Submitting report…" : "Submit Report"}
-        </Button>
-        <Button secondary onClick={back} busy={action.busy}>
-          Cancel
-        </Button>
+      </Field>
+      <Field label="Description">
+        <textarea name="description" required maxLength={1000} />
+      </Field>
+      <div>
+        <strong>Item Image (optional)</strong>
+        <Upload simple file={photo} onChange={setPhoto} />
       </div>
+      <details>
+        <summary>Colour (optional)</summary>
+        <input name="colour" aria-label="Colour" maxLength={40} />
+      </details>
+      <ErrorMessage error={action.error} />
+      <button type="submit" className="solid" disabled={action.busy}>
+        {action.busy ? "Submitting report…" : "Submit Report"}
+      </button>
+      <button
+        type="button"
+        className="solid neutral"
+        disabled={action.busy}
+        onClick={back}
+      >
+        Cancel
+      </button>
     </form>
   );
 }
@@ -870,7 +827,10 @@ function ClaimForm({
       <Summary item={item} />
       <Notice>
         <strong>Help us confirm it’s yours.</strong>
-        <p>Your answers are private. Do not include passwords or government ID numbers.</p>
+        <p>
+          Your answers are private. Do not include passwords or government ID
+          numbers.
+        </p>
       </Notice>
       <Panel title="Your claim" icon="file">
         <Field label="Why are you claiming this item?">
@@ -932,7 +892,9 @@ function Verify({
       onSubmit={(event) => {
         event.preventDefault();
         const proof = fieldValue(new FormData(event.currentTarget), "proof");
-        void action.run(async () => done(await submitClaim(item, draft, { proof, photo })));
+        void action.run(async () =>
+          done(await submitClaim(item, draft, { proof, photo })),
+        );
       }}
     >
       <Steps active={2} />
@@ -1000,13 +962,19 @@ function Confirmation({
             What happens next?
           </h2>
           <p className="muted">
-            Track the status of your {claim ? "claim" : "report"} from My Reports.
+            Track the status of your {claim ? "claim" : "report"} from My
+            Reports.
           </p>
         </div>
       </section>
       <div className="form-actions">
         <Button
-          onClick={() => go({ screen: "reports", tab: claim ? 2 : item?.type === "Found" ? 1 : 0 })}
+          onClick={() =>
+            go({
+              screen: "reports",
+              tab: claim ? 2 : item?.type === "Found" ? 1 : 0,
+            })
+          }
         >
           {claim ? "View My Claims" : "View My Reports"}
         </Button>
@@ -1036,82 +1004,81 @@ function Reports({
   go: (route: Route) => void;
   view: (id: string) => void;
 }) {
-  const [active, setActive] = useState(initial);
-  const tabs = ["Lost Items", "Found Items", "My Claims"];
-  const claimsTab = active === 2;
-  const waitingOnClaims = claimsTab && claims.status !== "ready";
-  const emptyClaims = claimsTab && claims.status === "ready" && claims.rows.length === 0;
-  const reports = emptyClaims
-    ? []
-    : waitingOnClaims || items.status !== "ready"
-      ? undefined
-      : claimsTab && claims.status === "ready"
-        ? claims.rows.flatMap((claim) => {
-            const item = items.rows.find((entry) => entry.id === claim.itemId);
-            return item ? [{ item, status: claim.status, date: claim.date }] : [];
-          })
-        : items.rows
-            .filter(
-              (item) =>
-                item.owner === account.id && item.type === (active === 0 ? "Lost" : "Found"),
-            )
-            .map((item) => ({ item, status: item.status, date: item.createdAt.slice(0, 10) }));
+  const [active, setActive] = useState(initial === 2 ? 2 : 3);
+  const claiming = active === 2;
+  const rows =
+    items.status === "ready"
+      ? items.rows.filter(
+          (i) =>
+            i.owner === account.id &&
+            (active === 3 || i.type === (active === 0 ? "Lost" : "Found")),
+        )
+      : [];
   return (
     <>
-      <div className="tabs" aria-label="Report type">
-        {tabs.map((tab, index) => (
-          <button key={tab} onClick={() => setActive(index)} aria-pressed={active === index}>
-            {tab}
-          </button>
-        ))}
-      </div>
-      <div className="between">
-        <div>
-          <h2>{tabs[active]}</h2>
-          {reports && (
-            <p className="muted" role="status">
-              {reports.length} submitted {reports.length === 1 ? "item" : "items"}
-            </p>
-          )}
-        </div>
-        <button
-          className="small-primary"
-          onClick={() =>
-            go({ screen: active === 0 ? "lost" : active === 1 ? "found" : "discover" })
-          }
-        >
-          <Icon name={active === 2 ? "search" : "plus"} />
-          {active === 2 ? "Discover Items" : "New Report"}
+      <div className="pair mine">
+        <p>
+          {claiming
+            ? "My Claims"
+            : items.status === "ready"
+              ? rows.length +
+                " report" +
+                (rows.length === 1 ? "" : "s") +
+                " submitted by you"
+              : ""}
+        </p>
+        <button onClick={() => setActive(claiming ? 3 : 2)}>
+          {claiming ? "My Reports" : "My Claims"}
         </button>
       </div>
-      {!reports ? (
-        <ListFeedback
-          state={waitingOnClaims ? claims : items}
-          retry={waitingOnClaims ? retryClaims : retryReports}
-          label={waitingOnClaims ? "claims" : "reports"}
-        />
-      ) : reports.length ? (
-        <div className="item-grid">
-          {reports.map(({ item, status, date }) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              badge={status}
-              submitted={date}
-              onView={() => view(item.id)}
-            />
-          ))}
-        </div>
+      {claiming ? (
+        claims.status !== "ready" ? (
+          <ListFeedback state={claims} label="claims" retry={retryClaims} />
+        ) : claims.rows.length ? (
+          claims.rows.map((c) => (
+            <button
+              key={c.id}
+              className="listing info"
+              onClick={() => view(c.itemId)}
+            >
+              <strong>
+                {(items.status === "ready" &&
+                  items.rows.find((i) => i.id === c.itemId)?.name) ||
+                  "View item"}
+              </strong>
+              {c.status} · {c.date}
+            </button>
+          ))
+        ) : (
+          <p className="none">You have not submitted any claims yet.</p>
+        )
+      ) : items.status !== "ready" ? (
+        <ListFeedback state={items} label="reports" retry={retryReports} />
       ) : (
-        <div className="empty">
-          <Icon name="file" />
-          <h2>{active === 2 ? "No claims yet" : "No reports yet"}</h2>
-          <p>
-            {active === 2
-              ? "Submit a claim from the detail page of a found item."
-              : "Your submitted reports will appear here."}
-          </p>
-        </div>
+        <>
+          {items.rows.some((i) => i.owner === account.id) && (
+            <div className="pair mine">
+              {[3, 0, 1].map((n) => (
+                <button
+                  key={n}
+                  aria-pressed={n === active}
+                  onClick={() => setActive(n)}
+                >
+                  {n === 3 ? "All" : n === 0 ? "Lost" : "Found"}
+                </button>
+              ))}
+            </div>
+          )}
+          {rows.length ? (
+            <Feed rows={rows} account={account} view={view} />
+          ) : (
+            <p className="none">
+              {active === 3
+                ? "You have not submitted any reports yet."
+                : "No matching reports."}
+            </p>
+          )}
+        </>
       )}
     </>
   );
@@ -1138,7 +1105,11 @@ function ReviewClaim({
       },
       (error) => {
         if (active)
-          setLoadError(error instanceof Error ? error.message : "Could not load this claim.");
+          setLoadError(
+            error instanceof Error
+              ? error.message
+              : "Could not load this claim.",
+          );
       },
     );
     return () => {
@@ -1182,7 +1153,12 @@ function ReviewClaim({
           ))}
         </dl>
         {claim.evidenceUrl ? (
-          <a className="text-button" href={claim.evidenceUrl} target="_blank" rel="noreferrer">
+          <a
+            className="text-button"
+            href={claim.evidenceUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
             Open supporting evidence ↗
           </a>
         ) : claim.evidenceError ? (
@@ -1239,7 +1215,9 @@ function ReviewClaim({
         ) : (
           <div className="form-actions">
             {claim.report.status === "Active" && (
-              <Button onClick={() => setChoice("Approved")}>Approve claim</Button>
+              <Button onClick={() => setChoice("Approved")}>
+                Approve claim
+              </Button>
             )}
             <Button secondary onClick={() => setChoice("Rejected")}>
               Reject claim
@@ -1265,7 +1243,8 @@ export default function App() {
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     window.history.replaceState({ lostLink: start, depth: 0 }, "");
-    const onPop = (event: PopStateEvent) => setRoute(event.state?.lostLink ?? start);
+    const onPop = (event: PopStateEvent) =>
+      setRoute(event.state?.lostLink ?? start);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -1303,8 +1282,14 @@ export default function App() {
         ? ""
         : `#${target.screen}${target.id ? `/${encodeURIComponent(target.id)}` : ""}`);
     const depth = window.history.state?.depth ?? 0;
-    if (replace) window.history.replaceState({ lostLink: target, depth }, "", path);
-    else window.history.pushState({ lostLink: target, depth: depth + 1 }, "", path);
+    if (replace)
+      window.history.replaceState({ lostLink: target, depth }, "", path);
+    else
+      window.history.pushState(
+        { lostLink: target, depth: depth + 1 },
+        "",
+        path,
+      );
     setRoute(target);
   }
   function back() {
@@ -1333,17 +1318,28 @@ export default function App() {
     claims.state.status === "ready" &&
     claims.state.rows.some((claim) => claim.itemId === item.id);
   const canClaim =
-    item?.type === "Found" && item.status === "Active" && item.owner !== account.id && !claimed;
+    item?.type === "Found" &&
+    item.status === "Active" &&
+    item.owner !== account.id &&
+    !claimed;
   const view = (id: string) => go({ screen: "detail", id });
-  const mine = notifications.state.status === "ready" ? notifications.state.rows : undefined;
+  const mine =
+    notifications.state.status === "ready"
+      ? notifications.state.rows
+      : undefined;
   const unread = mine?.filter((alert) => !alert.read).length;
   const markRead = (id?: string) =>
     void notificationAction.run(async () => {
       await readNotifications(account.id, id);
       if (activeAccount.current === account.id) notifications.retry();
     });
-  const confirmation = route.screen === "report-done" || route.screen === "claim-done";
-  const mainNav = nav.some(([screen]) => screen === route.screen);
+  const confirmation =
+    route.screen === "report-done" || route.screen === "claim-done";
+  const submitting = ["report", "lost", "found"].includes(route.screen);
+  const mobile =
+    submitting || ["home", "discover", "reports"].includes(route.screen);
+  const mainNav =
+    !submitting && nav.some(([screen]) => screen === route.screen);
   function signOut() {
     void signOutAction.run(async () => {
       const { error } = await supabase.auth.signOut({ scope: "local" });
@@ -1360,45 +1356,44 @@ export default function App() {
   switch (route.screen) {
     case "home":
       content = (
-        <Home account={account} reports={reports.state} retry={reports.retry} go={go} view={view} />
-      );
-      break;
-    case "report":
-      content = (
-        <section className="stack report-choice">
-          <p className="muted">Choose the type of report you want to submit.</p>
-          <button className="quick" onClick={() => go({ screen: "lost" })}>
-            <span className="tile"><Icon name="search" /></span>
-            <strong>Report Lost Item</strong>
-            <small>I lost something on campus.</small>
-          </button>
-          <button className="quick" onClick={() => go({ screen: "found" })}>
-            <span className="tile"><Icon name="bag" /></span>
-            <strong>Report Found Item</strong>
-            <small>I found an item and want to return it.</small>
-          </button>
-        </section>
+        <Home
+          account={account}
+          reports={reports.state}
+          retry={reports.retry}
+          go={go}
+          view={view}
+        />
       );
       break;
     case "discover":
       content =
         reports.state.status === "ready" ? (
-          <Discover showAll={route.tab === 1} items={reports.state.rows} initialQuery={route.query} view={view} />
+          <Discover
+            account={account}
+            items={reports.state.rows}
+            initialQuery={route.query}
+            view={view}
+          />
         ) : (
-          <ListFeedback state={reports.state} retry={reports.retry} label="reports" />
+          <ListFeedback
+            state={reports.state}
+            retry={reports.retry}
+            label="reports"
+          />
         );
       break;
+    case "report":
     case "lost":
     case "found":
       content = (
         <ReportForm
-          lost={route.screen === "lost"}
+          lost={route.screen !== "found"}
           onDone={(report) => {
             if (activeAccount.current !== report.owner) return;
             setLastReport(report);
             reports.update((rows) =>
-              [report, ...rows.filter((row) => row.id !== report.id)].sort((a, b) =>
-                b.date.localeCompare(a.date),
+              [report, ...rows.filter((row) => row.id !== report.id)].sort(
+                (a, b) => b.date.localeCompare(a.date),
               ),
             );
             done(report.id, false);
@@ -1410,9 +1405,15 @@ export default function App() {
     case "detail":
       content =
         reports.state.status !== "ready" ? (
-          <ListFeedback state={reports.state} retry={reports.retry} label="reports" />
+          <ListFeedback
+            state={reports.state}
+            retry={reports.retry}
+            label="reports"
+          />
         ) : (
-          item && <Detail item={item} canClaim={canClaim} claimed={claimed} go={go} />
+          item && (
+            <Detail item={item} canClaim={canClaim} claimed={claimed} go={go} />
+          )
         );
       break;
     case "claim":
@@ -1439,7 +1440,10 @@ export default function App() {
           draft={details}
           done={(claim) => {
             if (activeAccount.current !== claim.owner) return;
-            claims.update((rows) => [claim, ...rows.filter((row) => row.id !== claim.id)]);
+            claims.update((rows) => [
+              claim,
+              ...rows.filter((row) => row.id !== claim.id),
+            ]);
             done(claim.id, true);
           }}
           back={back}
@@ -1461,7 +1465,7 @@ export default function App() {
     case "reports":
       content = (
         <Reports
-          initial={route.tab ?? 0}
+          initial={route.tab ?? 3}
           account={account}
           claims={claims.state}
           items={reports.state}
@@ -1481,7 +1485,9 @@ export default function App() {
           onDecision={(reportId, decision) => {
             if (activeAccount.current === account.id && decision === "Approved")
               reports.update((rows) =>
-                rows.map((row) => (row.id === reportId ? { ...row, status: "Resolved" } : row)),
+                rows.map((row) =>
+                  row.id === reportId ? { ...row, status: "Resolved" } : row,
+                ),
               );
           }}
         />
@@ -1493,7 +1499,9 @@ export default function App() {
           <div className="between">
             <div>
               <h2>Recent updates</h2>
-              {unread !== undefined && <p className="muted">{unread} unread notifications</p>}
+              {unread !== undefined && (
+                <p className="muted">{unread} unread notifications</p>
+              )}
             </div>
             {!!unread && (
               <button
@@ -1514,7 +1522,10 @@ export default function App() {
             />
           ) : mine.length ? (
             mine.map((alert) => (
-              <article key={alert.id} className={`panel stack ${alert.read ? "" : "mint"}`}>
+              <article
+                key={alert.id}
+                className={`panel stack ${alert.read ? "" : "mint"}`}
+              >
                 <h2>
                   <Icon name="bell" />
                   {alert.title}
@@ -1525,7 +1536,8 @@ export default function App() {
                     className="text-button"
                     onClick={() => {
                       if (!alert.read) markRead(alert.id);
-                      if (alert.reviewId) go({ screen: "claim-review", id: alert.reviewId });
+                      if (alert.reviewId)
+                        go({ screen: "claim-review", id: alert.reviewId });
                       else view(alert.itemId);
                     }}
                   >
@@ -1581,35 +1593,19 @@ export default function App() {
   }
   return (
     <div className="app-shell">
-      {!confirmation && (
-        <header
-          className={`app-header ${route.screen === "lost" || route.screen === "found" ? "report-header" : ""}`}
-        >
+      {!confirmation && !mobile && (
+        <header className="app-header">
           <div className="header-inner">
-            {route.screen === "home" ? (
-              <Brand />
-            ) : (
-              <div className="page-heading">
-                {!mainNav && (
-                  <button className="icon-button" onClick={back} aria-label="Go back">
-                    <Icon name="arrow" />
-                  </button>
-                )}
-                <h1>{titles[route.screen]}</h1>
-              </div>
-            )}
-            {mainNav && (
-              <div className="header-actions">
-                <button
-                  className="icon-button"
-                  onClick={() => go({ screen: "alerts" })}
-                  aria-label={unread ? "Notifications, unread" : "Notifications"}
-                >
-                  <Icon name="bell" />
-                  {!!unread && <i />}
-                </button>
-              </div>
-            )}
+            <div className="page-heading">
+              <button
+                className="icon-button"
+                onClick={back}
+                aria-label="Go back"
+              >
+                <Icon name="arrow" />
+              </button>
+              <h1>{titles[route.screen]}</h1>
+            </div>
           </div>
         </header>
       )}
@@ -1617,13 +1613,44 @@ export default function App() {
         ref={main}
         tabIndex={-1}
         key={`${route.screen}:${route.id ?? ""}:${route.tab ?? ""}:${route.query ?? ""}`}
-        className={`content stack ${confirmation ? "confirm-content" : ""} ${mainNav ? "" : "narrow"}`}
+        className={
+          mobile
+            ? "mobile"
+            : `content stack ${confirmation ? "confirm-content" : ""} ${mainNav ? "" : "narrow"}`
+        }
       >
+        {mobile && (
+          <header className="mast">
+            <h1>
+              {submitting
+                ? "Submit a Report"
+                : route.screen === "home"
+                  ? "Welcome, " + account.name.split(/\s+/)[0] + "!"
+                  : route.screen === "discover"
+                    ? "Browse Reports"
+                    : "My Reports"}
+            </h1>
+            <p>UNIMAS Lost &amp; Found</p>
+            {mainNav && (
+              <button
+                onClick={() => go({ screen: "alerts" })}
+                aria-label={unread ? "Notifications, unread" : "Notifications"}
+              >
+                <Icon name="bell" />
+                {!!unread && <i />}
+              </button>
+            )}
+          </header>
+        )}
         {content || (
           <div className="empty stack">
             <h2>This step isn’t available</h2>
             <p>Return to the item or browse other reports.</p>
-            <Button onClick={() => (item ? view(item.id) : go({ screen: "discover" }))}>
+            <Button
+              onClick={() =>
+                item ? view(item.id) : go({ screen: "discover" })
+              }
+            >
               {item ? "Back to Item" : "Discover Items"}
             </Button>
           </div>
@@ -1638,12 +1665,24 @@ export default function App() {
                 aria-current={route.screen === screen ? "page" : undefined}
                 onClick={() => {
                   if (screen !== route.screen) {
-                    setConfirmSignOut(false);
+                    setConfirmSignOut(screen === "account");
                     go({ screen });
                   }
                 }}
               >
-                <Icon name={icon} />
+                {screen === "account" ? (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path d="M9 6H6a4 4 0 0 0 0 8h14m-5-5 5 5-5 5" />
+                  </svg>
+                ) : (
+                  <Icon name={icon} />
+                )}
                 {label}
               </button>
             ))}

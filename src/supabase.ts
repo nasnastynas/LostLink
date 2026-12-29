@@ -11,7 +11,10 @@ import {
   type Verification,
 } from "./lostlink";
 
-export const supabase = createClient(`https://${projectId}.supabase.co`, publicAnonKey);
+export const supabase = createClient(
+  `https://${projectId}.supabase.co`,
+  publicAnonKey,
+);
 const campus = /^[^@\s]+@(?:[a-z0-9-]+\.)*unimas\.my$/i;
 const images = "lostlink-report-images";
 const evidence = "lostlink-claim-evidence";
@@ -41,9 +44,18 @@ type ClaimRow = {
   status: Claim["status"];
 };
 export function accountFrom(user?: User): Account | undefined {
-  if (!user?.email || !user.email_confirmed_at || !campus.test(user.email)) return;
-  const name = user.email.split("@")[0].split(/[._-]/)[0] || "Student";
-  return { id: user.id, email: user.email, name: name[0].toUpperCase() + name.slice(1) };
+  if (!user?.email || !user.email_confirmed_at || !campus.test(user.email))
+    return;
+  const display = user.user_metadata?.full_name;
+  const name =
+    (typeof display === "string" && display.trim().slice(0, 80)) ||
+    user.email.split("@")[0].split(/[._-]/)[0] ||
+    "Student";
+  return {
+    id: user.id,
+    email: user.email,
+    name: name[0].toUpperCase() + name.slice(1),
+  };
 }
 function logFailure(
   operation: string,
@@ -76,22 +88,36 @@ async function requireSession(owner: string) {
     error,
   } = await supabase.auth.getSession();
   if (error) logFailure("auth.getSession", error);
-  if (error || !session?.access_token || accountFrom(session.user)?.id !== owner) {
+  if (
+    error ||
+    !session?.access_token ||
+    accountFrom(session.user)?.id !== owner
+  ) {
     throw Error("No active LostLink session. Please sign in again.");
   }
   // The SDK uses this session's access token in the Authorization header.
 }
-export async function signIn(email: string, password: string, create: boolean) {
+export async function signIn(
+  email: string,
+  password: string,
+  create: boolean,
+  fullName = "",
+) {
   if (!campus.test(email)) throw Error("Enter a valid UNIMAS email address.");
   if (create) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: window.location.origin + window.location.pathname },
+      options: {
+        data: { full_name: fullName.trim() },
+        emailRedirectTo: window.location.origin + window.location.pathname,
+      },
     });
     if (error) {
       logFailure("auth.signUp", error);
-      throw Error("Could not create your account. Check your details or try signing in.");
+      throw Error(
+        "Could not create your account. Check your details or try signing in.",
+      );
     }
     // Supabase only returns a session immediately when the project allows it.
     if (!data.session)
@@ -100,7 +126,10 @@ export async function signIn(email: string, password: string, create: boolean) {
       throw Error("A confirmed UNIMAS email address is required.");
     return;
   }
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
   if (error) {
     logFailure("auth.signInWithPassword", error);
     throw Error(
@@ -153,8 +182,15 @@ export async function listItems(owner: string): Promise<Item[]> {
       .range(offset, offset + size - 1)
       .returns<ReportRow[]>();
     if (error)
-      queryFailure("lostlink_reports.select", "Could not load the campus reports.", error, status);
-    const paths = [...new Set(data.flatMap((row) => (row.image_url ? [row.image_url] : [])))];
+      queryFailure(
+        "lostlink_reports.select",
+        "Could not load the campus reports.",
+        error,
+        status,
+      );
+    const paths = [
+      ...new Set(data.flatMap((row) => (row.image_url ? [row.image_url] : []))),
+    ];
     const urls = new Map<string, string>();
     if (paths.length) {
       const { data: signed, error: photoError } = await supabase.storage
@@ -162,10 +198,13 @@ export async function listItems(owner: string): Promise<Item[]> {
         .createSignedUrls(paths, 3600);
       if (photoError) logFailure("storage.reportImages.sign", photoError);
       for (const entry of signed ?? [])
-        if (entry.path && entry.signedUrl) urls.set(entry.path, entry.signedUrl);
+        if (entry.path && entry.signedUrl)
+          urls.set(entry.path, entry.signedUrl);
     }
     result.push(
-      ...data.map((row) => toItem(row, row.image_url ? urls.get(row.image_url) : undefined)),
+      ...data.map((row) =>
+        toItem(row, row.image_url ? urls.get(row.image_url) : undefined),
+      ),
     );
     if (data.length < size) return result;
   }
@@ -183,7 +222,13 @@ export async function listClaims(owner: string): Promise<Claim[]> {
       .order("id", { ascending: false })
       .range(offset, offset + size - 1)
       .returns<ClaimRow[]>();
-    if (error) queryFailure("lostlink_claims.select", "Could not load your claims.", error, status);
+    if (error)
+      queryFailure(
+        "lostlink_claims.select",
+        "Could not load your claims.",
+        error,
+        status,
+      );
     result.push(...data.map(toClaim));
     if (data.length < size) return result;
   }
@@ -211,7 +256,9 @@ type NotificationRow = {
   message: string;
   read_at: string | null;
 };
-export async function listNotifications(owner: string): Promise<Notification[]> {
+export async function listNotifications(
+  owner: string,
+): Promise<Notification[]> {
   await requireSession(owner);
   const result: Notification[] = [];
   const size = 100;
@@ -235,7 +282,10 @@ export async function listNotifications(owner: string): Promise<Notification[]> 
       ...data.map((row) => ({
         id: row.id,
         itemId: row.report_id,
-        reviewId: row.kind === "claim_received" ? (row.claim_id ?? undefined) : undefined,
+        reviewId:
+          row.kind === "claim_received"
+            ? (row.claim_id ?? undefined)
+            : undefined,
         title: notificationTitles[row.kind],
         message: row.message,
         read: row.read_at !== null,
@@ -273,7 +323,10 @@ export type ClaimReview = {
   evidenceUrl?: string;
   evidenceError?: string;
 };
-export async function loadClaimReview(owner: string, id: string): Promise<ClaimReview> {
+export async function loadClaimReview(
+  owner: string,
+  id: string,
+): Promise<ClaimReview> {
   await requireSession(owner);
   const { data, error, status } = await supabase
     .from("lostlink_claims")
@@ -285,7 +338,12 @@ export async function loadClaimReview(owner: string, id: string): Promise<ClaimR
     .eq("report.report_type", "Found")
     .maybeSingle<ClaimReview>();
   if (error)
-    queryFailure("lostlink_claims.review", "Could not load this ownership claim.", error, status);
+    queryFailure(
+      "lostlink_claims.review",
+      "Could not load this ownership claim.",
+      error,
+      status,
+    );
   if (!data) throw Error("This claim is not available to this account.");
   if (!data.supporting_evidence) return data;
   const signed = await supabase.storage
@@ -295,12 +353,17 @@ export async function loadClaimReview(owner: string, id: string): Promise<ClaimR
     logFailure("storage.claimEvidence.sign", signed.error);
     return {
       ...data,
-      evidenceError: "Could not open the supporting evidence. Reload the claim to try again.",
+      evidenceError:
+        "Could not open the supporting evidence. Reload the claim to try again.",
     };
   }
   return { ...data, evidenceUrl: signed.data.signedUrl };
 }
-export async function decideClaim(owner: string, id: string, decision: "Approved" | "Rejected") {
+export async function decideClaim(
+  owner: string,
+  id: string,
+  decision: "Approved" | "Rejected",
+) {
   await requireSession(owner);
   const { error, status } = await supabase.rpc("lostlink_decide_claim", {
     p_claim_id: id,
@@ -353,7 +416,9 @@ export async function submitReport(report: Report): Promise<Item> {
       status,
     );
   }
-  const signed = path ? await supabase.storage.from(images).createSignedUrl(path, 3600) : undefined;
+  const signed = path
+    ? await supabase.storage.from(images).createSignedUrl(path, 3600)
+    : undefined;
   return toItem(data, signed?.data?.signedUrl);
 }
 export async function submitClaim(
@@ -361,7 +426,8 @@ export async function submitClaim(
   details: ClaimDetails,
   verification: Verification,
 ): Promise<Claim> {
-  if (!verification.proof.trim()) throw Error("Enter a detail that verifies your ownership.");
+  if (!verification.proof.trim())
+    throw Error("Enter a detail that verifies your ownership.");
   const path = await upload(evidence, verification.photo);
   const { data, error, status } = await supabase
     .from("lostlink_claims")
