@@ -1,0 +1,43 @@
+name: LostLink Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, ui/campus-blue-android]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run android:prepare
+      - name: Build installable test APK
+        working-directory: android
+        run: bash gradlew --no-daemon assembleDebug
+      - name: Verify signature and create checksum
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk LostLink.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify LostLink.apk
+          sha256sum LostLink.apk > LostLink.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LostLink-Android
+          path: |
+            LostLink.apk
+            LostLink.apk.sha256
+          if-no-files-found: error
+          retention-days: 30

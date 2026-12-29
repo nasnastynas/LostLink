@@ -28,6 +28,7 @@ import useAccountList, { type ListState } from "./useAccountList";
 type Screen =
   | "login"
   | "home"
+  | "report"
   | "discover"
   | "lost"
   | "found"
@@ -43,13 +44,15 @@ type Screen =
 type Route = { screen: Screen; id?: string; tab?: number; query?: string };
 const nav: [Screen, string, IconName][] = [
   ["home", "Home", "home"],
-  ["discover", "Discover", "search"],
+  ["discover", "Browse", "search"],
+  ["report", "Report", "plus"],
   ["reports", "My Reports", "file"],
-  ["alerts", "Alerts", "bell"],
+  ["account", "Profile", "user"],
 ];
 const start: Route = { screen: "login" };
 const titles: Partial<Record<Screen, string>> = {
-  discover: "Discover Items",
+  discover: "Browse Items",
+  report: "Report an Item",
   lost: "Report Lost Item",
   found: "Report Found Item",
   detail: "Item Detail",
@@ -57,7 +60,7 @@ const titles: Partial<Record<Screen, string>> = {
   verify: "Owner Verification",
   reports: "My Reports",
   alerts: "Notifications",
-  account: "Your Account",
+  account: "My Profile",
   "claim-review": "Review Ownership Claim",
 };
 const fieldValue = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
@@ -92,16 +95,12 @@ function Button({
 function Brand({ hero = false }: { hero?: boolean }) {
   return (
     <div className={`brand ${hero ? "brand-hero" : ""}`}>
-      {!hero && (
-        <span>
-          <Icon name="pin" />
-        </span>
-      )}
+      <span><Icon name="search" /></span>
       <div>
         <strong>
           Lost<span>Link</span>
         </strong>
-        {hero && <small>UNIMAS CAMPUS</small>}
+        {hero && <small>UNIMAS Lost &amp; Found Community</small>}
       </div>
     </div>
   );
@@ -262,10 +261,10 @@ function Login() {
   return (
     <div className="login">
       <header className="login-hero">
-        <div className="hero-orbs" />
+
         <div className="hero-inner">
           <Brand hero />
-          <p>Find lost items. Return found belongings.</p>
+          
         </div>
       </header>
       <main className="login-sheet">
@@ -429,45 +428,44 @@ function Home({
       : undefined;
   return (
     <>
-      <div>
-        <p className="muted">
-          {new Intl.DateTimeFormat("en-GB", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-          }).format(new Date())}
-        </p>
+      <div className="intro">
         <h1>Hello, {account.name}!</h1>
+        <p className="muted">Welcome to your LostLink dashboard.</p>
       </div>
-      <section className="dashboard-hero">
-        <Badge>Campus lost &amp; found</Badge>
-        <h2>Lost something? Let’s help you find it.</h2>
-        <p>Search lost and found reports across UNIMAS.</p>
-        <SearchBox
-          value={query}
-          setValue={setQuery}
-          onSearch={() => go({ screen: "discover", query })}
-          placeholder="What are you looking for?"
-        />
+      <section className="blue-hero">
+        <div>
+          <h2>Lost something?</h2>
+          <p>Report your missing item and let the community help you.</p>
+        </div>
+        <Button icon="plus" onClick={() => go({ screen: "report" })}>Report an Item</Button>
       </section>
-      <section className="stack">
-        <h2>Quick Actions</h2>
+      <section className="overview">
+        <h2>Quick Overview</h2>
         <div className="two">
-          <button className="quick mint" onClick={() => go({ screen: "lost" })}>
-            <span className="tile teal">
-              <Icon name="search" />
-            </span>
-            <strong>Report Lost Item</strong>
-            <small>Tell the campus what’s missing</small>
+          <button className="stat" onClick={() => go({ screen: "discover", tab: 1 })}>
+            <Icon name="search" />
+            <strong>{reports.status === "ready" ? reports.rows.length : "—"}</strong>
+            All Reports
           </button>
-          <button className="quick" onClick={() => go({ screen: "found" })}>
-            <span className="tile navy">
-              <Icon name="plus" />
-            </span>
-            <strong>Report Found Item</strong>
-            <small>Help return an item safely</small>
+          <button className="stat" onClick={() => go({ screen: "reports" })}>
+            <Icon name="file" />
+            <strong>{reports.status === "ready" ? reports.rows.filter(row => row.owner === account.id).length : "—"}</strong>
+            My Reports
           </button>
         </div>
+      </section>
+      <section className="explore">
+        <h2>Explore LostLink</h2>
+        <div className="explore-actions">
+          <Button secondary icon="search" onClick={() => go({ screen: "discover" })}>Browse Items</Button>
+          <Button secondary icon="file" onClick={() => go({ screen: "reports" })}>My Reports</Button>
+          <Button secondary icon="user" onClick={() => go({ screen: "account" })}>My Profile</Button>
+        </div>
+      </section>
+      <section className="stack">
+        <SearchBox value={query} setValue={setQuery}
+          onSearch={() => go({ screen: "discover", query, tab: 1 })}
+          placeholder="What are you looking for?" />
       </section>
       <section className="stack">
         <div className="between">
@@ -495,15 +493,17 @@ function Home({
 }
 const initialFilters = { query: "", location: "", date: "", status: "Found" };
 function Discover({
+  showAll,
   items,
   initialQuery = "",
   view,
 }: {
   items: Item[];
   initialQuery?: string;
+  showAll: boolean;
   view: (id: string) => void;
 }) {
-  const [draft, setDraft] = useState(() => ({ ...initialFilters, query: initialQuery }));
+  const [draft, setDraft] = useState(() => ({ ...initialFilters, status: showAll ? "" : initialFilters.status, query: initialQuery }));
   const [applied, setApplied] = useState(draft);
   const [category, setCategory] = useState("");
   const patch = (change: Partial<typeof draft>) => setDraft((prev) => ({ ...prev, ...change }));
@@ -1363,10 +1363,27 @@ export default function App() {
         <Home account={account} reports={reports.state} retry={reports.retry} go={go} view={view} />
       );
       break;
+    case "report":
+      content = (
+        <section className="stack report-choice">
+          <p className="muted">Choose the type of report you want to submit.</p>
+          <button className="quick" onClick={() => go({ screen: "lost" })}>
+            <span className="tile"><Icon name="search" /></span>
+            <strong>Report Lost Item</strong>
+            <small>I lost something on campus.</small>
+          </button>
+          <button className="quick" onClick={() => go({ screen: "found" })}>
+            <span className="tile"><Icon name="bag" /></span>
+            <strong>Report Found Item</strong>
+            <small>I found an item and want to return it.</small>
+          </button>
+        </section>
+      );
+      break;
     case "discover":
       content =
         reports.state.status === "ready" ? (
-          <Discover items={reports.state.rows} initialQuery={route.query} view={view} />
+          <Discover showAll={route.tab === 1} items={reports.state.rows} initialQuery={route.query} view={view} />
         ) : (
           <ListFeedback state={reports.state} retry={reports.retry} label="reports" />
         );
@@ -1586,20 +1603,10 @@ export default function App() {
                 <button
                   className="icon-button"
                   onClick={() => go({ screen: "alerts" })}
-                  aria-label="Notifications"
+                  aria-label={unread ? "Notifications, unread" : "Notifications"}
                 >
                   <Icon name="bell" />
                   {!!unread && <i />}
-                </button>
-                <button
-                  className="icon-button navy"
-                  onClick={() => {
-                    setConfirmSignOut(false);
-                    go({ screen: "account" });
-                  }}
-                  aria-label="Your account"
-                >
-                  <Icon name="user" />
                 </button>
               </div>
             )}
@@ -1630,7 +1637,10 @@ export default function App() {
                 key={screen}
                 aria-current={route.screen === screen ? "page" : undefined}
                 onClick={() => {
-                  if (screen !== route.screen) go({ screen });
+                  if (screen !== route.screen) {
+                    setConfirmSignOut(false);
+                    go({ screen });
+                  }
                 }}
               >
                 <Icon name={icon} />

@@ -1,0 +1,6 @@
+{
+  "appId": "com.nasnastynas.lostlink",
+  "appName": "LostLink",
+  "webDir": "dist",
+  "android": { "adjustMarginsForEdgeToEdge": "auto", "allowMixedContent": false }
+}
